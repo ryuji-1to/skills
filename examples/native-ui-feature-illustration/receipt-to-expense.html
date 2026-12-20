@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>レシートから経費を登録する機能</title>
+<style>
+  :root {
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    color: #34443e;
+    color-scheme: light;
+    background: #fff;
+    --field: #eaf4ed;
+    --surface: #fcfdfb;
+    --border: #d5e1d8;
+    --muted: #76887f;
+    --accent: #258765;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .artboard {
+    width: 900px;
+    height: 600px;
+    position: relative;
+    background: var(--field);
+    border-radius: 42px;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .receipt {
+    width: 270px;
+    position: absolute;
+    top: 118px;
+    left: 139px;
+    padding: 29px 25px 30px;
+    transform: rotate(-5deg);
+    background: #fff;
+    border-radius: 7px;
+    border: 1px solid #e0e5dc;
+    box-shadow: 0 20px 30px -12px #456d5033, 0 3px 8px #4256480a;
+    color: #48534c;
+  }
+  .receipt::after {
+    content: '';
+    position: absolute;
+    height: 8px;
+    bottom: -5px;
+    left: 8px;
+    right: 8px;
+    background: radial-gradient(circle at 6px 0, #fff 6px, transparent 6.5px) 0 0/12px 9px repeat-x;
+  }
+  .receipt .shop { font-size: 22px; font-weight: 650; text-align: center; margin: 0 0 5px; }
+  .receipt .date { font-size: 13px; color: #849087; text-align: center; margin: 0 0 22px; font-variant-numeric: tabular-nums; }
+  .rule { border-top: 1px dashed #d3dbd3; }
+  .receipt-lines { display: grid; gap: 11px; margin: 16px 0 17px; }
+  .receipt-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 15px; }
+  .receipt-row span:last-child { font-variant-numeric: tabular-nums; }
+  .total { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 8px; margin-top: 2px; color: #303c35; font-weight: 650; font-size: 16px; }
+  .total span:last-child { font-size: 21px; font-variant-numeric: tabular-nums; }
+  .scan-corner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #76b9a1;
+    border-radius: 5px;
+    position: absolute;
+  }
+  .top-left { top: 8px; left: 8px; border-right: 0; border-bottom: 0; border-bottom-left-radius: 0; border-top-right-radius: 0; }
+  .top-right { top: 8px; right: 8px; border-left: 0; border-bottom: 0; border-bottom-right-radius: 0; border-top-left-radius: 0; }
+  .bottom-left { bottom: 7px; left: 8px; border-right: 0; border-top: 0; border-bottom-right-radius: 0; border-top-left-radius: 0; }
+  .bottom-right { bottom: 7px; right: 8px; border-left: 0; border-top: 0; border-bottom-left-radius: 0; border-top-right-radius: 0; }
+  .connector {
+    position: absolute;
+    width: 92px;
+    height: 65px;
+    left: 408px;
+    top: 243px;
+    border-top: 3px dashed #8bb8a5;
+    border-right: 3px dashed #8bb8a5;
+    border-top-right-radius: 64px;
+    transform: rotate(2deg);
+  }
+  .connector::after {
+    content: '';
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    border-right: 3px solid #8bb8a5;
+    border-bottom: 3px solid #8bb8a5;
+    border-radius: 1px;
+    transform: rotate(45deg);
+    bottom: 0;
+    right: -8px;
+  }
+  .expense {
+    position: absolute;
+    top: 323px;
+    left: 452px;
+    width: 320px;
+    padding: 25px 24px 23px;
+    border-radius: 23px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 34px -14px #416c4f3b, 0 3px 7px #45694b0b;
+  }
+  .expense-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 17px; }
+  .expense-header h2 { font-size: 17px; margin: 0; font-weight: 610; }
+  .success { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 12px; color: var(--accent); background: #e5f2e9; font-weight: 580; white-space: nowrap; }
+  .small-check { width: 13px; height: 13px; position: relative; display: inline-block; }
+  .small-check::before { content: ''; position: absolute; height: 8px; width: 4px; left: 4px; top: 0; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); transform: rotate(45deg); border-radius: 1px; }
+  .transaction { display: flex; align-items: center; gap: 11px; padding: 15px 13px; border-radius: 11px; background: #eef4ef; }
+  .coffee { display: block; width: 37px; height: 37px; flex: none; border-radius: 11px; background: #d8eadb; position: relative; }
+  .coffee::before { content: ''; position: absolute; width: 15px; height: 12px; left: 8px; top: 10px; border-radius: 1px 1px 5px 5px; background: #529578; }
+  .coffee::after { content: ''; width: 6px; height: 7px; border: 2px solid #529578; border-radius: 0 5px 5px 0; position: absolute; top: 10px; left: 20px; }
+  .merchant { flex: 1; min-width: 0; }
+  .merchant strong { display: block; font-size: 17px; font-weight: 580; margin-bottom: 1px; }
+  .merchant span { display: block; color: var(--muted); font-size: 13px; }
+  .price { font-size: 20px; font-weight: 640; letter-spacing: -.015em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .date-row { margin-top: 13px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); padding: 0 2px; }
+  .date-row span:last-child { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="artboard" role="img" aria-label="カフェで1,100円支払ったレシートを取り込み、出費として登録した画面のイメージ">
+  <div class="receipt">
+    <i class="scan-corner top-left"></i><i class="scan-corner top-right"></i><i class="scan-corner bottom-left"></i><i class="scan-corner bottom-right"></i>
+    <p class="shop">カフェ</p>
+    <p class="date">12/20</p>
+    <div class="rule"></div>
+    <div class="receipt-lines">
+      <div class="receipt-row"><span>コーヒー</span><span>¥450</span></div>
+      <div class="receipt-row"><span>サンドイッチ</span><span>¥650</span></div>
+    </div>
+    <div class="rule"></div>
+    <div class="total"><span>合計</span><span>¥1,100</span></div>
+  </div>
+  <span class="connector" aria-hidden="true"></span>
+  <section class="expense">
+    <div class="expense-header"><h2>経費の登録</h2><span class="success"><i class="small-check"></i>登録済み</span></div>
+    <div class="transaction"><i class="coffee"></i><div class="merchant"><strong>カフェ</strong><span>食費</span></div><span class="price">¥1,100</span></div>
+    <div class="date-row"><span>日付</span><span>12/20</span></div>
+  </section>
+</main>
+</body>
+</html>
